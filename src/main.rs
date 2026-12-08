@@ -1,4 +1,4 @@
-use std::{fs};
+use std::fs;
 
 fn main() {
 
@@ -16,11 +16,11 @@ fn main() {
 
 
 let entries = fs::read_dir("/proc").unwrap();
-
+let mut game_found = false;
 for entry in entries {
 
-
-   let sub_entry = fs::read_to_string(entry.unwrap().path().join("comm"));
+let proc_entry = entry.unwrap();
+   let sub_entry = fs::read_to_string(proc_entry.path().join("comm"));
    
     
     let sub_entry = match sub_entry{
@@ -30,11 +30,16 @@ for entry in entries {
    
     let sub_entry = sub_entry.trim_end_matches(['\r', '\n']);
     if sub_entry == "Borderlands2" {
-    //    let game_process_id = sub_entry;
-           println!("programm is the game");
+        let game_process_id = proc_entry.file_name();
+        let game_process_id = game_process_id.to_string_lossy();
+           println!("game is running with process ID {}" , game_process_id);
+        game_found = true;
         break;
     }
     
+}
+if !game_found {
+    println!("game is not running");
 }
 
 }
