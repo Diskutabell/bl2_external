@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs::{self, File}, io::{Read as _, Seek, SeekFrom}};
 
 fn main() {
 
@@ -34,6 +34,30 @@ let proc_entry = entry.unwrap();
         let game_process_id = game_process_id.to_string_lossy();
            println!("game is running with process ID {}" , game_process_id);
         game_found = true;
+        let   mem_file = File::open(proc_entry.path().join("mem"));
+        let mut mem_file = match mem_file {
+            Ok(mem_file) => mem_file,
+            Err(error_name) => {
+                println!("Failed to open memory file for process ID {}: {}", game_process_id, error_name);
+                continue;
+            }
+         };
+        mem_file.seek(SeekFrom::Start(0x24c77230)).unwrap();
+        let mut buffer = [0u8; 4];
+
+         match  mem_file.read_exact(&mut buffer){
+            Ok(_) => {
+                let value = u32::from_le_bytes(buffer);
+                println!("Value at address 0x24c77230: {}", value);
+            }
+            Err(error_name) => {
+                println!("Failed to read memory for process ID {}: {}", game_process_id, error_name);
+                continue;
+            }
+        };
+        
+
+        println!("Successfully opened memory file for process ID {}", game_process_id);
         break;
     }
     
