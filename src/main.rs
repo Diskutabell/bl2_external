@@ -56,7 +56,7 @@ fn main() {
             let mut buffer = [0u8; 4];
             
             // change the value at the address 0x24c77230 to 999
-            mem_file.write_all(&999u32.to_le_bytes()).unwrap();
+        //    mem_file.write_all(&999u32.to_le_bytes()).unwrap();
 
             //seek to the address 0x24c77230 and read 4 bytes again
              mem_file.seek(SeekFrom::Start(0x24c77230)).unwrap();
