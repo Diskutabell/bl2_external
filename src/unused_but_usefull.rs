@@ -71,10 +71,5 @@
     //     io::stdin()
     //         .read_line(&mut value_money)
     //         .expect("Failed to read money value");
-    //     let money_value = value_money
-    //         .trim()
-    //         .parse::<u32>()
-    //         .expect("Failed to parse money value");
-    //     // actually changes the address
-    //     write_memory(&mut mem_file, address, money_value).unwrap();
+ 
     // }
