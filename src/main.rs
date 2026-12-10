@@ -1,12 +1,12 @@
 use eframe::egui;
 use std::{
-    fs::{self, File, OpenOptions},
-    io::{self, Read as _, Seek, SeekFrom, Write as _},
+    fs::{self, File, OpenOptions}, io::{self, Read as _, Seek, SeekFrom, Write as _}, string,
 };
 
 #[derive(Default)]
 struct MyEguiApp {
     mem_file: Option<File>,
+    money_value: string::String,
 }
 const game_process_name: &str = "Borderlands2";
 const base_address: u64 = 0x08048000;
@@ -73,7 +73,10 @@ impl MyEguiApp {
             Some(id) => id,
             None => {
                 eprintln!("Failed to find process: {}", game_process_name);
-                return Self { mem_file: None };
+                return Self {
+                    mem_file: None,
+                    money_value: String::new(),
+                };
             }
         };
 
@@ -84,11 +87,15 @@ impl MyEguiApp {
                     "Failed to open memory file for process ID {}",
                     game_process_id
                 );
-                return Self { mem_file: None };
+                return Self {
+                    mem_file: None,
+                    money_value: String::new(),
+                };
             }
         };
         Self {
             mem_file: Some(mem_file),
+            money_value: String::new(),
         }
     }
 }
@@ -107,20 +114,23 @@ impl eframe::App for MyEguiApp {
                     //pointer path Borderlands2+0x2390920 -> 0xe38 -> 0x828 -> 0x474 -> 0x194 -> 0x2a0
                     let address: u64 = base_address + 0x2390920;
                     match find_offset(mem_file, address, &offset_constants) {
-                        Ok(addr)  => match read_memory(mem_file, addr){
+                        Ok(addr) => match read_memory(mem_file, addr) {
                             Ok(value) => {
                                 ui.label(format!("Value at final address: {}", value));
+                                ui.text_edit_singleline(&mut self.money_value);
+                                if ui.button("set").clicked() {
+                                    // actually changes the address
+                                    write_memory(mem_file, addr, self.money_value.parse().unwrap());
+                                }
                             }
                             Err(_) => {
                                 ui.label("Failed to read memory at final address");
-                            }   
-                        }
+                            }
+                        },
                         Err(error_name) => {
-                            ui.label("Failed to find final address");
+                            ui.label(format!("Failed to find final address: {}", error_name));
                         }
                     };
-            
-                    
                 }
                 None => {
                     ui.label("Failed to open memory file");
