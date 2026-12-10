@@ -53,31 +53,46 @@ fn main() {
             };
             //seek to the address 0x24c77230 and read 4 bytes
             mem_file.seek(SeekFrom::Start(0x24c77230)).unwrap();
-            let mut buffer = [0u8; 4];
+            let mut buffer: [u8; 4] = [0u8; 4];
             
             // change the value at the address 0x24c77230 to 999
-        //    mem_file.write_all(&999u32.to_le_bytes()).unwrap();
+            // mem_file.write_all(&999u32.to_le_bytes()).unwrap();
 
-            //seek to the address 0x24c77230 and read 4 bytes again
-             mem_file.seek(SeekFrom::Start(0x24c77230)).unwrap();
-            //read the 4 bytes from the memory file
-            match mem_file.read_exact(&mut buffer) {
-                Ok(_) => {
-                    //convert the 4 bytes to a u32 value
-                    let value = u32::from_le_bytes(buffer);
-                    println!(
-                        "Value at address 0x24c77230: {} and buffer: {:?}",
-                        value, buffer
-                    );
-                }
-                Err(error_name) => {
-                    println!(
-                        "Failed to read memory for process ID {}: {}",
-                        game_process_id, error_name
-                    );
-                    continue;
-                }
-            };
+
+            //pointer path Borderlands2+0x2390920 -> 0xe38 -> 0x828 -> 0x474 -> 0x194 -> 0x2a0
+            let mut address: u64 = 0x08048000 + 0x2390920;
+            for offset in [0xe38, 0x828, 0x474, 0x194, 0x2a0] {
+                address = read_memory(&mut mem_file, address).unwrap() as u64 + offset;
+                println!("Address after offset 0x{:x}: 0x{:x}", offset, address);
+            }
+           println!("Final address: 0x{:x}", address);
+           print!("Value at final address: ");
+           match read_memory(&mut mem_file, address) {
+                Ok(value) => println!("{}", value),
+                Err(error_name) => println!("Failed to read memory: {}", error_name),
+            }
+
+            
+            // //seek to the address 0x24c77230 and read 4 bytes again
+            //  mem_file.seek(SeekFrom::Start(0x24c77230)).unwrap();
+            // //read the 4 bytes from the memory file
+            // match mem_file.read_exact(&mut buffer) {
+            //     Ok(_) => {
+            //         //convert the 4 bytes to a u32 value
+            //         let value = u32::from_le_bytes(buffer);
+            //         println!(
+            //             "Value at address 0x24c77230: {} and buffer: {:?}",
+            //             value, buffer
+            //         );
+            //     }
+            //     Err(error_name) => {
+            //         println!(
+            //             "Failed to read memory for process ID {}: {}",
+            //             game_process_id, error_name
+            //         );
+            //         continue;
+            //     }
+            // };
             
 
             println!(
@@ -90,4 +105,11 @@ fn main() {
     if !game_found {
         println!("game is not running");
     }
+}
+
+fn read_memory(mem_file: &mut File, address: u64) -> Result<u32, std::io::Error> {
+    mem_file.seek(SeekFrom::Start(address))?;
+    let mut buffer = [0u8; 4];
+    mem_file.read_exact(&mut buffer)?;
+    Ok(u32::from_le_bytes(buffer))
 }
