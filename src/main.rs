@@ -10,6 +10,7 @@ struct MyEguiApp {
 }
 const game_process_name: &str = "Borderlands2";
 const base_address: u64 = 0x08048000;
+const offset_constants: [u64; 5] = [0xe38, 0x828, 0x474, 0x194, 0x2a0];
 fn main() {
     let native_options = eframe::NativeOptions::default();
     eframe::run_native(
@@ -18,7 +19,6 @@ fn main() {
         Box::new(|cc| Ok(Box::new(MyEguiApp::new(cc)))),
     )
     .unwrap();
-
 }
 
 fn read_memory(mem_file: &mut File, address: u64) -> Result<u32, std::io::Error> {
@@ -44,7 +44,7 @@ fn get_process_id_by_name(process_name: &str) -> Option<u32> {
     let entries = fs::read_dir("/proc").ok()?;
     for entry in entries {
         let proc_entry = entry.ok()?;
-        let sub_entry = match fs::read_to_string(proc_entry.path().join("comm")).ok(){
+        let sub_entry = match fs::read_to_string(proc_entry.path().join("comm")).ok() {
             Some(sub_entry) => sub_entry,
             None => continue,
         };
@@ -66,38 +66,66 @@ fn get_process_mem_file(process_id: u32) -> Option<File> {
         .open(mem_path)
         .ok()
 }
-//new main method basically
+
 impl MyEguiApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let game_process_id = match get_process_id_by_name(game_process_name) {
+            Some(id) => id,
+            None => {
+                eprintln!("Failed to find process: {}", game_process_name);
+                return Self { mem_file: None };
+            }
+        };
 
-    let game_process_id = match get_process_id_by_name(game_process_name) {
-        Some(id) => id,
-        None => {
-            eprintln!("Failed to find process: {}", game_process_name);
-            return Self { mem_file: None };
-        }
-    };
-
-    let mem_file = match get_process_mem_file(game_process_id) {
-        Some(file) => file,
-        None => {
-            println!(
-                "Failed to open memory file for process ID {}",
-                game_process_id
-            );
-            return Self { mem_file: None };
-        }
-    };
-     Self {
-            mem_file: Some(mem_file), 
+        let mem_file = match get_process_mem_file(game_process_id) {
+            Some(file) => file,
+            None => {
+                println!(
+                    "Failed to open memory file for process ID {}",
+                    game_process_id
+                );
+                return Self { mem_file: None };
+            }
+        };
+        Self {
+            mem_file: Some(mem_file),
         }
     }
 }
 
+//new main method basically
 impl eframe::App for MyEguiApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         egui::CentralPanel::default().show(ui, |ui| {
-            ui.heading("Hello World!");
+            ui.heading("titel text");
+            match &mut self.mem_file {
+                Some(mem_file) => {
+                    ui.label(format!(
+                        "Memory file opened successfully for process: {}",
+                        game_process_name
+                    ));
+                    //pointer path Borderlands2+0x2390920 -> 0xe38 -> 0x828 -> 0x474 -> 0x194 -> 0x2a0
+                    let address: u64 = base_address + 0x2390920;
+                    match find_offset(mem_file, address, &offset_constants) {
+                        Ok(addr)  => match read_memory(mem_file, addr){
+                            Ok(value) => {
+                                ui.label(format!("Value at final address: {}", value));
+                            }
+                            Err(_) => {
+                                ui.label("Failed to read memory at final address");
+                            }   
+                        }
+                        Err(error_name) => {
+                            ui.label("Failed to find final address");
+                        }
+                    };
+            
+                    
+                }
+                None => {
+                    ui.label("Failed to open memory file");
+                }
+            }
         });
     }
 }
