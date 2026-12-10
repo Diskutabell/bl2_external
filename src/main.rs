@@ -1,6 +1,5 @@
 use std::{
-    fs::{self, File, OpenOptions},
-    io::{Read as _, Seek, SeekFrom, Write as _},
+    fs::{self, File, OpenOptions}, io::{self, Read as _, Seek, SeekFrom, Write as _},
 };
 
 fn main() {
@@ -51,12 +50,13 @@ fn main() {
                     continue;
                 }
             };
-            //seek to the address 0x24c77230 and read 4 bytes
-            mem_file.seek(SeekFrom::Start(0x24c77230)).unwrap();
-            let mut buffer: [u8; 4] = [0u8; 4];
+
+
+            //seek to the address 0x24c77230 and read 4 bytes (hardcoded bs)
+            // mem_file.seek(SeekFrom::Start(0x24c77230)).unwrap();
+            // let mut buffer: [u8; 4] = [0u8; 4];
             
-            // change the value at the address 0x24c77230 to 999
-            // mem_file.write_all(&999u32.to_le_bytes()).unwrap();
+            
 
 
             //pointer path Borderlands2+0x2390920 -> 0xe38 -> 0x828 -> 0x474 -> 0x194 -> 0x2a0
@@ -72,6 +72,17 @@ fn main() {
                 Err(error_name) => println!("Failed to read memory: {}", error_name),
             }
 
+
+             let mut value_money = String::new();
+
+
+            println!("how much money do you want to have? ");
+            io::stdin()
+            .read_line(&mut value_money)
+            .expect("Failed to read money value");
+            let money_value = value_money.trim().parse::<u32>().expect("Failed to parse money value");
+            mem_file.seek(SeekFrom::Start(address)).unwrap();
+            mem_file.write_all(&money_value.to_le_bytes()).unwrap();
             
             // //seek to the address 0x24c77230 and read 4 bytes again
             //  mem_file.seek(SeekFrom::Start(0x24c77230)).unwrap();
