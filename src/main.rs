@@ -1,16 +1,23 @@
 use eframe::egui;
 use std::{
-    fs::{self, File, OpenOptions}, io::{self, Read as _, Seek, SeekFrom, Write as _}, string,
+    fs::{self, File, OpenOptions},
+    io::{self, Read as _, Seek, SeekFrom, Write as _},
+    string,
 };
 
 #[derive(Default)]
 struct MyEguiApp {
     mem_file: Option<File>,
     money_value: string::String,
+    god_mode: bool,
 }
-const game_process_name: &str = "Borderlands2";
-const base_address: u64 = 0x08048000;
-const offset_constants: [u64; 5] = [0xe38, 0x828, 0x474, 0x194, 0x2a0];
+const GAME_PROCESS_NAME: &str = "Borderlands2";
+const BASE_ADDRESS: u64 = 0x08048000;
+//pointer path moneyBorderlands2+0x2390920 -> 0xe38 -> 0x828 -> 0x474 -> 0x194 -> 0x2a0
+//pointer path health Borderlands2+0x2390920 -> 0xe38 -> 0x828 -> 0x474 -> 0x194 -> 0x3ac -> 0x6c
+const MONEY_OFFSET_CONSTANTS: [u64; 5] = [0xe38, 0x828, 0x474, 0x194, 0x2a0];
+const HEALTH_OFFSET_CONSTANTS: [u64; 6] = [0xe38, 0x828, 0x474, 0x194, 0x3ac, 0x6c];
+const MAX_HEALTH_OFFSET_CONSTANTS: [u64; 6] = [0xe38, 0x828, 0x474, 0x194, 0x3ac, 0x5c];
 fn main() {
     let native_options = eframe::NativeOptions::default();
     eframe::run_native(
@@ -69,13 +76,14 @@ fn get_process_mem_file(process_id: u32) -> Option<File> {
 
 impl MyEguiApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
-        let game_process_id = match get_process_id_by_name(game_process_name) {
+        let game_process_id = match get_process_id_by_name(GAME_PROCESS_NAME) {
             Some(id) => id,
             None => {
-                eprintln!("Failed to find process: {}", game_process_name);
+                eprintln!("Failed to find process: {}", GAME_PROCESS_NAME);
                 return Self {
                     mem_file: None,
                     money_value: String::new(),
+                    god_mode: false,
                 };
             }
         };
@@ -90,12 +98,14 @@ impl MyEguiApp {
                 return Self {
                     mem_file: None,
                     money_value: String::new(),
+                    god_mode: false,
                 };
             }
         };
         Self {
             mem_file: Some(mem_file),
             money_value: String::new(),
+            god_mode: false,
         }
     }
 }
@@ -109,11 +119,11 @@ impl eframe::App for MyEguiApp {
                 Some(mem_file) => {
                     ui.label(format!(
                         "Memory file opened successfully for process: {}",
-                        game_process_name
+                        GAME_PROCESS_NAME
                     ));
-                    //pointer path Borderlands2+0x2390920 -> 0xe38 -> 0x828 -> 0x474 -> 0x194 -> 0x2a0
-                    let address: u64 = base_address + 0x2390920;
-                    match find_offset(mem_file, address, &offset_constants) {
+
+                    let address: u64 = BASE_ADDRESS + 0x2390920;
+                    match find_offset(mem_file, address, &MONEY_OFFSET_CONSTANTS) {
                         Ok(addr) => match read_memory(mem_file, addr) {
                             Ok(value) => {
                                 ui.label(format!("Value at final address: {}", value));
@@ -131,6 +141,32 @@ impl eframe::App for MyEguiApp {
                             ui.label(format!("Failed to find final address: {}", error_name));
                         }
                     };
+
+                    ui.checkbox(&mut self.god_mode, "God Mode");
+                    match find_offset(mem_file, address, &MAX_HEALTH_OFFSET_CONSTANTS) {
+                        Ok(addr) => {
+                            let max_health_value = read_memory(mem_file, addr).unwrap();
+                            match find_offset(mem_file, address, &HEALTH_OFFSET_CONSTANTS) {
+                                Ok(addr2) => {
+                                    if self.god_mode {
+                                        // Set health to maxhealth (godmode)
+                                        //bug works only while hovering over gui lol? fixxed by repaint
+                                        ui.ctx().request_repaint();
+                                        write_memory(mem_file, addr2, max_health_value).unwrap();
+                                    }
+                                }
+                                Err(error_name) => {
+                                    ui.label(format!(
+                                        "Failed to find health address: {}",
+                                        error_name
+                                    ));
+                                }
+                            }
+                        }
+                        Err(error_name) => {
+                            ui.label(format!("Failed to find max health address: {}", error_name));
+                        }
+                    }
                 }
                 None => {
                     ui.label("Failed to open memory file");
